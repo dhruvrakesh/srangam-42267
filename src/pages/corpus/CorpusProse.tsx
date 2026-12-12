@@ -6,6 +6,7 @@
  * the notes at each chapter's end, a verse the judge flagged and a person has not yet read underlined. Read from the
  * mirror (corpus_reader_scholar_prose, docs/cloud/C22), PROSE_BATCH rows a call: the first chapters at once, the
  * rest as the reader nears the end (or on "Read on"). Until C22 is pasted the page says so and links the reader.
+ * WITNESS_RELEASE_2026_12_11: an e-text witness shows its credit and a "GRETIL e-text" badge (C32), as the reader does.
  */
 import { useEffect, useMemo, useRef } from 'react';
 import { Helmet } from 'react-helmet-async';
@@ -17,8 +18,10 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import CorpusGate, { CorpusRefused } from '@/components/corpus/CorpusGate';
 import CorpusNav from '@/components/corpus/CorpusNav';
+import TextCreditLine from '@/components/corpus/TextCredit';   // WITNESS_RELEASE_2026_12_11
 import { displayTitle } from '@/lib/corpusDisplay';
-import { functionMissing, loadMirrorDoc, loadMirrorScholarCount, type MirrorResult } from '@/lib/corpusMirror';
+import { functionMissing, loadMirrorCredits, loadMirrorDoc, loadMirrorScholarCount, type MirrorResult } from '@/lib/corpusMirror';
+import { creditsByDoc, isWitnessCode } from '@/lib/textCredit';   // WITNESS_RELEASE_2026_12_11
 import {
   PROSE_BATCH, loadScholarProse, proseChapters, verseHref, type ProseRow, type ProseSegment, type ProseToken,
 } from '@/lib/scholarSite';
@@ -94,6 +97,14 @@ function CorpusProseBody() {
     enabled: !!doc, staleTime: 10 * 60 * 1000,
   });
   const count = countQ.data?.ok ? countQ.data.rows[0] ?? null : null;
+  const creditQ = useQuery({   // WITNESS_RELEASE_2026_12_11: an e-text witness's credit (C32), once a text
+    queryKey: ['mirror', 'credit', docCode], queryFn: () => loadMirrorCredits(docCode),
+    enabled: !!doc && isWitnessCode(doc.doc_code), staleTime: 10 * 60 * 1000,
+  });
+  const credit = useMemo(
+    () => (creditQ.data?.ok ? creditsByDoc(creditQ.data.rows).get(docCode) ?? null : null),
+    [creditQ.data, docCode],
+  );
   const verses = Number(count?.verses ?? 0) || 0;
   const flagged = Number(count?.flagged ?? 0) || 0;
 
@@ -155,6 +166,7 @@ function CorpusProseBody() {
               {' '}&middot; <Link to={`/corpus/${encodeURIComponent(doc.doc_code)}`} className={LINK}>verse by verse, beside the Sanskrit</Link>
               {' '}&middot; <Link to="/corpus/scholarly" className={LINK}>every text in scholarly English</Link>
             </p>
+            {credit && <TextCreditLine credit={credit} />}
             <p className="mt-2 flex items-start gap-2 text-xs text-muted-foreground">
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-burgundy" aria-hidden="true" />
               <span>

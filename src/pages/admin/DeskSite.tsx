@@ -8,6 +8,11 @@
  * (public.corpus_admin_status(), docs/cloud/C30 in the automaton repo): the super admin only, nothing written. The
  * page says when it was read ("as of") and reads again only when asked (Refresh) or after 10 minutes. The desk's own
  * figures (the Claude credit, its jobs) stay on the desk and are not sent here.
+ *
+ * ADMIN_STATUS_C30C_2026_12_11 (C30c in the automaton repo, docs/cloud/C30c_admin_status_findings_2026-12-11.sql): the
+ * genealogies are sent every 2 hours (the desk's index task), not "every night"; our findings on the vamsa page (each
+ * approved by a person on the desk) are counted: how many, in how many dynasties, their citations, by dynasty, and when
+ * a row holding them last changed. Before C30c is pasted the answer has no "findings" and the page says so.
  */
 import type { ReactNode } from 'react';
 import { Helmet } from 'react-helmet-async';
@@ -20,6 +25,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { callMirror, functionMissing } from '@/lib/corpusMirror';
 
 export interface IndexTable { rows: number; last_changed: string | null }
+export interface FindingsCount {   // ADMIN_STATUS_C30C_2026_12_11
+  approved: number; dynasties: number; citations: number; by_dynasty?: Record<string, number>; last_changed: string | null;
+}
 export interface AdminStatus {
   as_of: string;
   mirror: { texts: number; retired: number; last_text_synced: string | null; passages_about: number;
@@ -30,6 +38,7 @@ export interface AdminStatus {
   access: { mode: string; since: string | null; readers_listed: number; roles: Record<string, number> };
   ai_7d?: { provider: string; model: string; ok: boolean; calls: number; last_call: string | null }[];
   ai_functions_7d?: Record<string, number>;
+  findings?: FindingsCount | null;   // ADMIN_STATUS_C30C_2026_12_11: C30c only
 }
 interface Loaded { ok: boolean; value: AdminStatus | null; error: string | null; refused: boolean; missing: boolean }
 
@@ -37,6 +46,7 @@ const FN = 'corpus_admin_status';
 export const OWN_PROVIDERS = ['gemini', 'openai'];
 export const DESK_LATE_MIN = 30;     // the Corner's worker reports every 10 minutes
 export const MIRROR_LATE_H = 3;      // the mirror's task runs every 2 hours
+export const INDEX_EVERY_H = 2;      // ADMIN_STATUS_C30C_2026_12_11: the desk's index task sends the genealogies every 2 hours
 const TABLES: [string, string][] = [
   ['dynasties', 'Dynasties (the lines of 17 texts)'], ['vamsas', 'Vaṃśas (the dynasties across the texts)'],
   ['persons', 'Persons of the indexes'], ['steps', 'Steps of their lines'], ['statements', 'Kinships the indexes state'],
@@ -91,6 +101,33 @@ function Row({ k, v }: { k: string; v: ReactNode }) {
   );
 }
 
+/** ADMIN_STATUS_C30C_2026_12_11: our findings on the vamsa page, counted (C30c); said plainly when not counted yet. */
+export function Findings({ f }: { f: FindingsCount | null | undefined }) {
+  if (!f || typeof f.approved !== 'number') {
+    return (
+      <p className="mt-2 text-xs text-muted-foreground" aria-label="Our findings">
+        Our findings on the vamsa page are not counted here yet (docs/cloud/C30c in the automaton repo).
+      </p>
+    );
+  }
+  const by = Object.entries(f.by_dynasty ?? {}).filter(([, n]) => n > 0).sort(([a], [b]) => a.localeCompare(b));
+  return (
+    <div className="mt-3 border-t border-border/60 pt-2 text-sm" aria-label="Our findings">
+      <p>
+        Our findings on the <Link to="/corpus/genealogies/vamsas" className="text-burgundy hover:underline">vamsa page</Link>
+        {' '}(each approved by a person on the desk):{' '}
+        {f.approved === 0 ? 'none yet.' : (
+          <>
+            <span className="font-medium text-foreground">{nf.format(f.approved)}</span> in {nf.format(f.dynasties)}
+            {f.dynasties === 1 ? ' dynasty' : ' dynasties'}, with {nf.format(f.citations)} citations; last changed {when(f.last_changed)}.
+          </>
+        )}
+      </p>
+      {by.length > 0 && <p className="mt-1 text-xs text-muted-foreground">By dynasty: {by.map(([k, n]) => `${k} ${n}`).join('; ')}.</p>}
+    </div>
+  );
+}
+
 function Body({ s }: { s: AdminStatus }) {
   const ai = s.ai_7d ?? [];
   const other = ai.filter((x) => !OWN_PROVIDERS.includes(x.provider));
@@ -128,8 +165,8 @@ function Body({ s }: { s: AdminStatus }) {
       <Card className="lg:col-span-2">
         <CardHeader><CardTitle className="text-lg">The genealogies the desk sends</CardTitle>
           <CardDescription>
-            Sent every night, and only what changed: "last changed" is when a row last changed, not when the desk last
-            looked. See them at <Link to="/corpus/genealogies" className="text-burgundy hover:underline">Genealogies</Link>,{' '}
+            Sent every {INDEX_EVERY_H} hours by the desk's index task, and only what changed: "last changed" is when a
+            row last changed, not when the desk last looked. See them at <Link to="/corpus/genealogies" className="text-burgundy hover:underline">Genealogies</Link>,{' '}
             <Link to="/corpus/genealogies/dynasties" className="text-burgundy hover:underline">Dynasties</Link> and{' '}
             <Link to="/corpus/genealogies/vamsas" className="text-burgundy hover:underline">Sūryavaṃśa and Candravaṃśa</Link>.
           </CardDescription></CardHeader>
@@ -147,6 +184,7 @@ function Body({ s }: { s: AdminStatus }) {
             </tbody>
           </table>
           {s.index_run?.mark && <p className="mt-2 text-xs text-muted-foreground">The desk's sender: {s.index_run.mark}{s.index_run.scheme ? `, scheme ${s.index_run.scheme}` : ''}.</p>}
+          <Findings f={s.findings} />
         </CardContent>
       </Card>
       <Card>

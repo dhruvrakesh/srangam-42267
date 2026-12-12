@@ -2,6 +2,8 @@
  * ADMIN_STATUS_2026_11_19 - the desk and the site at a glance (the super admin): the mirror, the genealogies sent, the
  * desk's worker, who may read, the AI calls; "as of" and Refresh; a late desk, a late mirror and a call through another
  * provider said plainly; a refusal and a missing function said as such.
+ * ADMIN_STATUS_C30C_2026_12_11: the genealogies sent every 2 hours (never "every night"); our findings counted (C30c),
+ * by dynasty, or said not counted yet.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
@@ -65,6 +67,28 @@ describe('the desk and the site', () => {
     expect(screen.getByLabelText('As of').textContent).toMatch(/^As of /);
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByRole('link', { name: 'Sūryavaṃśa and Candravaṃśa' }).getAttribute('href')).toBe('/corpus/genealogies/vamsas');
+    expect(screen.getByText(/Sent every 2 hours by the desk's index task/)).toBeTruthy();   // ADMIN_STATUS_C30C_2026_12_11
+    expect(screen.queryByText(/every night/)).toBeNull();
+    expect(screen.getByLabelText('Our findings').textContent).toMatch(/not counted here yet \(docs\/cloud\/C30c/);
+  });
+
+  it('counts our findings on the vamsa page (C30c)', async () => {   // ADMIN_STATUS_C30C_2026_12_11
+    sb.answer = { data: [{ result: status({ findings: { approved: 30, dynasties: 9, citations: 214,
+      by_dynasty: { solar: 5, kuru: 2, yadu: 0 }, last_changed: minAgo(90) } }) }], error: null };
+    const a = mount();
+    await screen.findByText('517');
+    const f = screen.getByLabelText('Our findings').textContent ?? '';
+    expect(f).toMatch(/30 in 9 dynasties, with 214 citations; last changed .*\(2 h ago\)\./);
+    expect(f).toMatch(/By dynasty: kuru 2; solar 5\./);
+    expect(f).not.toMatch(/yadu/);
+    expect(screen.getByRole('link', { name: 'vamsa page' }).getAttribute('href')).toBe('/corpus/genealogies/vamsas');
+    expect(screen.queryByRole('alert')).toBeNull();
+    a.unmount();
+    sb.answer = { data: [{ result: status({ findings: { approved: 0, dynasties: 0, citations: 0, by_dynasty: {},
+      last_changed: null } }) }], error: null };
+    mount();
+    await screen.findByText('517');
+    expect(screen.getByLabelText('Our findings').textContent).toMatch(/\(each approved by a person on the desk\): none yet\./);
   });
 
   it('reads again only when asked', async () => {

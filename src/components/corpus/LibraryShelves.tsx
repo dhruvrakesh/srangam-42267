@@ -6,6 +6,7 @@
  * pipeline stages with the desk's reasons, and its stories. A filter, a sort, and two narrowings.
  * The stages and the stories come from the C6 functions; without them (C6 not applied, or a
  * failure) the cards simply leave those parts out.
+ * WITNESS_RELEASE_2026_12_11: an e-text witness's card carries its "GRETIL e-text" badge once its credit is there (C32).
  */
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -15,7 +16,9 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { share, type MirrorDoc } from '@/lib/corpusMirror';
+import { loadMirrorCredits, share, type MirrorDoc } from '@/lib/corpusMirror';
+import { EtextBadge } from '@/components/corpus/TextCredit';   // WITNESS_RELEASE_2026_12_11
+import { creditsByDoc, isWitnessCode, type TextCredit } from '@/lib/textCredit';
 import {
   bookTitle, isStory, loadProgress, loadStories, seriesLabel, shelve, STAGE_LABELS, stageSummary, stagesByDoc,
   type StageRow,
@@ -80,7 +83,7 @@ function Stages({ rows }: { rows: StageRow[] }) {
   );
 }
 
-function BookCard({ d, stages, stories }: { d: MirrorDoc; stages?: StageRow[]; stories?: number }) {
+function BookCard({ d, stages, stories, credit }: { d: MirrorDoc; stages?: StageRow[]; stories?: number; credit?: TextCredit | null }) {
   const t = bookTitle(d);
   const series = seriesLabel(d.doc_code);
   const href = `/corpus/${encodeURIComponent(d.doc_code)}`;
@@ -101,6 +104,7 @@ function BookCard({ d, stages, stories }: { d: MirrorDoc; stages?: StageRow[]; s
           </div>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
             {d.category && <Badge variant="secondary">{d.category}</Badge>}
+            {credit && <EtextBadge credit={credit} />}
             <span>{nf.format(d.passages)} passages</span>
             {typeof stories === 'number' && stories > 0 && <span>&middot; {stories} {stories === 1 ? 'story' : 'stories'}</span>}
           </div>
@@ -143,6 +147,15 @@ export default function LibraryShelves({ docs }: { docs: MirrorDoc[] }) {
     return m;
   }, [storyQ.data]);
   const storiesKnown = !!storyQ.data?.ok;
+  // WITNESS_RELEASE_2026_12_11: the credits (C32), one call, only when the shelves hold an e-text witness
+  const anyWitness = useMemo(() => docs.some((d) => isWitnessCode(d.doc_code)), [docs]);
+  const creditQ = useQuery({
+    queryKey: ['mirror', 'credits'], queryFn: () => loadMirrorCredits(null), enabled: anyWitness, staleTime: 10 * 60 * 1000,
+  });
+  const credits = useMemo(
+    () => (creditQ.data?.ok ? creditsByDoc(creditQ.data.rows) : new Map<string, TextCredit>()),
+    [creditQ.data],
+  );
 
   const shown = useMemo(() => {
     const f = fold(filter.trim());
@@ -163,7 +176,7 @@ export default function LibraryShelves({ docs }: { docs: MirrorDoc[] }) {
   }, [shown, sort]);
 
   const card = (d: MirrorDoc) => (
-    <BookCard key={d.doc_code} d={d} stages={stages.get(d.doc_code)} stories={storiesKnown ? storyCount.get(d.doc_code) ?? 0 : undefined} />
+    <BookCard key={d.doc_code} d={d} stages={stages.get(d.doc_code)} stories={storiesKnown ? storyCount.get(d.doc_code) ?? 0 : undefined} credit={credits.get(d.doc_code) ?? null} />
   );
 
   return (

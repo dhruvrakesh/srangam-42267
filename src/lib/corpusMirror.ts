@@ -11,6 +11,7 @@
  */
 import { supabase } from '@/integrations/supabase/client';
 import { PASSAGES_PER_PAGE, type SourceRow } from '@/lib/corpusDisplay';
+import type { CreditRow } from '@/lib/textCredit';   // WITNESS_RELEASE_2026_12_11
 
 const TIMEOUT_MS = 15000;
 export const MIN_WORDS = 2;
@@ -119,6 +120,16 @@ export function loadMirrorPage(docCode: string, page: number): Promise<MirrorRes
  */
 export function loadMirrorSources(docCode: string): Promise<MirrorResult<SourceRow>> {
   return rpc<SourceRow>('corpus_reader_sources', { p_doc: docCode });
+}
+
+/**
+ * WITNESS_RELEASE_2026_12_11: the credit of one text, or with no code of every text that has one: an e-text
+ * witness's source and licence (C32, public.corpus_reader_credits). Until C32 is pasted the call fails and the reader
+ * shows what it showed before. The pages read credits only through this function (and src/lib/textCredit.ts), so
+ * the offline app can answer from its own store.
+ */
+export function loadMirrorCredits(docCode?: string | null): Promise<MirrorResult<CreditRow>> {
+  return rpc<CreditRow>('corpus_reader_credits', docCode ? { p_doc: docCode } : {});
 }
 
 // ---- SCHOLAR_READER_2026_10_18: the scholarly English (docs/cloud/C18; src/lib/scholarReading.ts) ----

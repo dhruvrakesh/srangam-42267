@@ -12,6 +12,7 @@
  * SCHOLAR_READER_2026_10_18: a verse's scholarly English (C18, corpus_reader_scholar) above its working English, and
  * the text's count of them in the header. Asked once a text, then once a page only for a text that has them.
  * SCHOLAR_SITE_2026_10_25: and, for such a text, a link to read it as prose (/corpus/:docCode/prose).
+ * WITNESS_RELEASE_2026_12_11: an e-text witness (<scan>__w_<site>) shows its credit and a "GRETIL e-text" badge (C32).
  */
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
@@ -24,6 +25,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import CorpusGate, { CorpusRefused } from '@/components/corpus/CorpusGate';
 import CorpusNav from '@/components/corpus/CorpusNav';
+import TextCreditLine from '@/components/corpus/TextCredit';   // WITNESS_RELEASE_2026_12_11
 import PassageNames from '@/components/reader/PassageNames';
 import PassageBlock from '@/components/reader/PassageBlock';
 import ReaderToolbar, { FootPager } from '@/components/reader/ReaderToolbar';
@@ -33,7 +35,8 @@ import {
   readingsByPage, type PageStart,
 } from '@/lib/corpusDisplay';
 import {
-  loadMirrorDoc, loadMirrorOutline, loadMirrorPage, loadMirrorScholar, loadMirrorScholarCount, loadMirrorSources, mirrorHref,
+  loadMirrorCredits, loadMirrorDoc, loadMirrorOutline, loadMirrorPage, loadMirrorScholar, loadMirrorScholarCount,
+  loadMirrorSources, mirrorHref,
   outlineMissing, searchMirrorMeaning, searchMirrorWords, similarPassages, snippetParts, type MirrorOutlineRow,
   type MirrorPassage, type MirrorResult,
 } from '@/lib/corpusMirror';
@@ -41,6 +44,7 @@ import { scholarByPassage, type ScholarReading } from '@/lib/scholarReading';
 import { proseHref } from '@/lib/scholarSite';   // SCHOLAR_SITE_2026_10_25
 import { useReaderPrefs } from '@/lib/readerPrefs';
 import { loadPageNames, namesByPassage, parseAt, type PageName } from '@/lib/corpusLibrary';
+import { creditsByDoc, isWitnessCode } from '@/lib/textCredit';   // WITNESS_RELEASE_2026_12_11
 
 const nf = new Intl.NumberFormat('en-IN');
 const STALE = 2 * 60 * 1000;
@@ -212,6 +216,19 @@ function CorpusDocBody() {
   const readingByPage = useMemo(
     () => readingsByPage(sourcesQ.data?.ok ? sourcesQ.data.rows : []),
     [sourcesQ.data],
+  );
+
+  // WITNESS_RELEASE_2026_12_11: an e-text witness's credit (C32), once a text. Until C32 is pasted the call fails and
+  // nothing changes; a text that is not a witness is not asked.
+  const creditQ = useQuery({
+    queryKey: ['mirror', 'credit', docCode],
+    queryFn: () => loadMirrorCredits(docCode),
+    enabled: !!doc && isWitnessCode(doc.doc_code),
+    staleTime: 10 * 60 * 1000,
+  });
+  const credit = useMemo(
+    () => (creditQ.data?.ok ? creditsByDoc(creditQ.data.rows).get(docCode) ?? null : null),
+    [creditQ.data, docCode],
   );
 
   // SCHOLAR_READER_2026_10_18: how many verses have a scholarly English, once a text (C18); then this page's, only
@@ -392,10 +409,11 @@ function CorpusDocBody() {
               {doc.category ? <> &middot; {doc.category}</> : null}
               {doc.published ? <> &middot; <Link to={`/texts/${encodeURIComponent(doc.doc_code)}`} className="text-burgundy hover:underline">published reader</Link></> : null}
             </p>
+            {credit && <TextCreditLine credit={credit} />}
             <p className="mt-2 flex items-start gap-2 text-xs text-muted-foreground">
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-indigo-dharma" aria-hidden="true" />
               <span>
-                Working text, not reviewed: the Sanskrit as the scanner read it, and machine translations into
+                Working text, not reviewed: {credit ? 'the Sanskrit as the e-text gives it' : 'the Sanskrit as the scanner read it'}, and machine translations into
                 English and Hindi. Passages not yet translated show the Sanskrit alone. The margin gives the scan
                 page and passage; hover over anything marked for a note.
               </span>
