@@ -50,6 +50,9 @@ export default function Sitemap() {
       items: [
         { title: "Reading Room", path: "/reading-room", description: "Academic library and resources" },
         { title: "Sanskrit Texts", path: "/texts", description: "Published Sanskrit texts, verse by verse (TEXTS_READER_2026_09_27)" },
+        // SITE_CORPUS_MENU_2026_12_12: the scholarly editions (open to all) and the scholarly English (for invited readers)
+        { title: "Scholarly Editions", path: "/editions", description: "The Sanskrit with a scholarly English and notes, open to everyone" },
+        { title: "Scholarly English (for invited readers)", path: "/corpus/scholarly", description: "Every text with a scholarly English, as prose or verse by verse; sign in with an invitation" },
         { title: "Sources & Method", path: "/sources-method", description: "Research methodology and standards" },
         { title: "Field Notes", path: "/field-notes", description: "Ongoing research updates" },
       ]

@@ -2066,3 +2066,47 @@ licence. The desk sends such a witness only when the site can show its credit (t
 ### Invariants added (Phase AY)
 75. A text taken from another's e-text names its source and licence wherever it is read; until the credit can be read
     nothing new is shown and nothing else changes.
+
+## Phase AZ - The Corpus menu for everyone, marked (SITE_CORPUS_MENU_2026_12_12, 2026-12-12)
+
+Asked on 12 Dec: "should the Corpus menu (scholarly English, list of texts) show to everyone, not only signed-in
+readers? - ok". The header's Corpus menu and the phone's menu sheet section appeared only to an account that may read
+the working corpus (invariant 45, Phase AD), while the header's Editions link and the home page's "Start here" doors
+(HOME_HEAL_2026_11_14, src/components/home/CorpusStartSection.tsx) were already shown to everyone, the doors marked
+"Open to all" or "For invited readers". The Sitemap page listed neither /editions nor /corpus/scholarly. Who may read
+the corpus is the database's (corpus_reader_allowed(), C5 and C7; anon is refused in every mode): the menus never
+decided it (invariant 44).
+
+### AZ.1 - What changes
+- src/components/navigation/CorpusMenu.tsx: a link may be `open` (the published texts and the scholarly editions);
+  AccessMark is the "Start here" doors' mark, the same words and colours. The menu marks its links when told to
+  (`marked`) and, signed out, says after its links "The pages for invited readers open once you sign in with an
+  invitation", with a link to /auth counted as nav_click like the links (`signIn`); the first link is still the first
+  in the focus order. The phone's sheet section marks its links the same way.
+- src/components/navigation/HeaderNav.tsx: the Corpus menu and the sheet's corpus section for everyone; marked once it
+  is known that the account may not read the corpus (signed out, or signed in and refused by corpus_reader_allowed());
+  unmarked, as before, for a reader and while the roles are still being read. The phone's bottom-bar "Corpus" tab
+  stays for readers. No new request: the marks use the answer useCorpusAccess already has (none while signed out; one
+  question, kept ten minutes, for a signed-in account with no corpus role).
+- src/pages/Sitemap.tsx: "Scholarly Editions" (/editions) and "Scholarly English (for invited readers)"
+  (/corpus/scholarly) under Academic Resources, after Sanskrit Texts.
+- src/__tests__/site-corpus-menu.test.tsx (new, 9 tests). src/__tests__/nav-rbac.test.tsx: a signed-out, not yet
+  known, refused or failed account now gets the menu (marked once known; still no Corpus tab, no Admin, and, signed
+  out, no question); a reader (the super admin, an allowed account) shows as the Corpus tab and an unmarked menu.
+- No page, route, edge function, table, policy or grant changes. Every /corpus page stays inside CorpusGate: signed out
+  it shows "The working corpus ... Sign in to read it" (/auth?next=<the page>) and asks the database nothing; signed in
+  and not a reader, the page's own CorpusRefused.
+
+### AZ.2 - Not done, named
+- The phone's bottom-bar "Corpus" tab stays for readers only (a fifth tab for every phone visitor was not asked).
+- src/lib/corpusAccess.ts is unchanged; its header comment's "Signed out: no request, no link" is now true of the tab.
+- public/sitemap.xml is unchanged: the working corpus is noindex, and /editions is in it already (Phase AK).
+
+### Invariants added (Phase AZ)
+76. The Corpus menu and the menu sheet's corpus section are shown to everyone; to an account that may not read the
+    corpus each link is marked "Open to all" or "For invited readers", as the home page marks its doors. This replaces
+    the menu and sheet part of invariant 45; the phone's Corpus tab still appears only to readers. The menus still
+    never decide who reads (invariant 44).
+
+Phase AZ supersedes, for the menu and the sheet section, the sentence "They do not appear signed out, nor while the
+roles are still being read." of Phase AD invariant 45; Phase AD is left as written, and the phone's tab keeps it.

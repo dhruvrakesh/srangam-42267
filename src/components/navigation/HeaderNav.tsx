@@ -53,10 +53,13 @@ export function HeaderNav() {
   const navigate = useNavigate();
   // NAV_RBAC_2026_10_10: what the header offers depends on who is signed in. Signed out: "Sign in"
   // (once the session is read). An admin or the super admin: "Admin". Whoever may read the working
-  // corpus (researchers, admins, the super admin, a reader list): the "Corpus" menu, with Learn.
+  // corpus (researchers, admins, the super admin, a reader list): the phone's "Corpus" tab.
   const { user, isAdmin, roleChecked, isLoading } = useAuth();
   const corpus = useCorpusAccess();
   const account: "admin" | "signin" | null = !user ? (isLoading ? null : "signin") : roleChecked && isAdmin ? "admin" : null;
+  // SITE_CORPUS_MENU_2026_12_12: the "Corpus" menu (with Learn) for everyone; to one who may not read the corpus
+  // (once that is known) its links are marked "Open to all" or "For invited readers". Who reads is the database's.
+  const corpusMarked = corpus.checked && !corpus.canRead;
 
   useEffect(() => {
     // Load navigation config
@@ -156,7 +159,7 @@ export function HeaderNav() {
               </Button>
             </SheetTrigger>
             <SheetContent side="left" className="w-[300px] sm:w-[400px]">
-              <MobileNavContent cfg={cfg} onItemClick={() => setMobileOpen(false)} corpus={corpus.canRead} account={account} />
+              <MobileNavContent cfg={cfg} onItemClick={() => setMobileOpen(false)} corpusMarked={corpusMarked} account={account} />
             </SheetContent>
           </Sheet>
 
@@ -186,7 +189,8 @@ export function HeaderNav() {
               {cfg.primary.map((item) => (
                 <NavNode key={item.label} item={item} onItemClick={handleNavClick} />
               ))}
-              {corpus.canRead && <CorpusMenu onItemClick={handleNavClick} />}
+              {/* SITE_CORPUS_MENU_2026_12_12: for everyone, marked for one who may not read the corpus */}
+              <CorpusMenu onItemClick={handleNavClick} marked={corpusMarked} signIn={account === "signin"} />
               {account === "admin" && (
                 <Button variant="outline" size="sm" asChild className="ml-2">
                   <Link to="/admin" className="gap-2">
@@ -351,13 +355,13 @@ function NavNode({
 function MobileNavContent({ 
   cfg, 
   onItemClick,
-  corpus = false,
+  corpusMarked = false,
   account = null,
 }: { 
   cfg: NavConfig; 
   onItemClick: () => void;
-  /** NAV_RBAC_2026_10_10 */
-  corpus?: boolean;
+  /** NAV_RBAC_2026_10_10; SITE_CORPUS_MENU_2026_12_12: the corpus's links are marked (this account may not read it) */
+  corpusMarked?: boolean;
   account?: "admin" | "signin" | null;
 }) {
   return (
@@ -393,8 +397,8 @@ function MobileNavContent({
           </div>
         ))}
         
-        {/* NAV_RBAC_2026_10_10: the working corpus (with Learn) for its readers */}
-        {corpus && <CorpusMobileLinks onItemClick={onItemClick} />}
+        {/* NAV_RBAC_2026_10_10; SITE_CORPUS_MENU_2026_12_12: the working corpus (with Learn) for everyone, marked for one who may not read it */}
+        <CorpusMobileLinks onItemClick={onItemClick} marked={corpusMarked} />
 
         {/* Admin Link - Mobile (admins only); Sign in while signed out */}
         {account === "admin" && (

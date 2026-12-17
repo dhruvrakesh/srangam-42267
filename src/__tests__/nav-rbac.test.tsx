@@ -2,6 +2,8 @@
  * NAV_RBAC_2026_10_10 - the working corpus in the site's navigation, by role: the header's Corpus
  * menu (with Learn), the phone's bottom tab, Admin for admins only, Sign in while signed out, and the
  * admin sidebar's Working corpus group. useAuth is set per test; supabase answers per function.
+ * SITE_CORPUS_MENU_2026_12_12: the Corpus menu is shown to everyone (marked for one who may not read the
+ * corpus); the phone's Corpus tab stays for readers; who reads is still the database's.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -76,11 +78,11 @@ describe('who reads the corpus, by role', () => {
 });
 
 describe('the header', () => {
-  it('signed out: Sign in, no Corpus, no Admin, and no question to the database', async () => {
+  it('signed out: Sign in, the Corpus menu but no Corpus tab, no Admin, and no question to the database', async () => {
     auth.value = SIGNED_OUT;
     mountHeader();
     expect(await screen.findByRole('link', { name: /Sign in/ })).toHaveAttribute('href', '/auth');
-    expect(screen.queryByRole('button', { name: /Corpus/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /Corpus/ })).toBeInTheDocument();   // SITE_CORPUS_MENU_2026_12_12
     expect(screen.queryByRole('link', { name: /Admin/ })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Corpus' })).toBeNull();
     expect(sb.calls).toEqual([]);
@@ -107,18 +109,25 @@ describe('the header', () => {
     expect(sb.calls).not.toContain('corpus_reader_allowed');
   });
 
-  it('the super admin: the Corpus menu and Admin', async () => {
+  it('the super admin: the Corpus tab, the Corpus menu unmarked, and Admin', async () => {
     auth.value = SUPER;
     mountHeader();
-    expect(await screen.findByRole('button', { name: /Corpus/ })).toBeInTheDocument();
+    // SITE_CORPUS_MENU_2026_12_12: the menu is there for everyone; the tab and the unmarked menu show a reader.
+    expect(await screen.findByRole('link', { name: 'Corpus' })).toHaveAttribute('href', '/corpus');
     expect(screen.getByRole('link', { name: /Admin/ })).toHaveAttribute('href', '/admin');
+    fireEvent.click(screen.getByRole('button', { name: /Corpus/ }));
+    expect(await screen.findByRole('link', { name: /^Learn/ })).toHaveAttribute('href', '/corpus/learn');
+    expect(screen.queryByText('For invited readers')).toBeNull();
   });
 
-  it('roles not read yet: no Corpus menu until they are', async () => {
+  it('roles not read yet: the Corpus menu unmarked, no Corpus tab, no question until they are', async () => {
     auth.value = ROLES_PENDING;
     mountHeader();
     expect(await screen.findByRole('link', { name: 'Articles' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Corpus/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Corpus/ }));   // SITE_CORPUS_MENU_2026_12_12
+    expect(await screen.findByRole('link', { name: /^Learn/ })).toHaveAttribute('href', '/corpus/learn');
+    expect(screen.queryByText('For invited readers')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Corpus' })).toBeNull();
     expect(sb.calls).toEqual([]);
   });
 
@@ -126,18 +135,24 @@ describe('the header', () => {
     auth.value = PLAIN;
     sb.byFn.corpus_reader_allowed = { data: true, error: null };
     mountHeader();
-    expect(await screen.findByRole('button', { name: /Corpus/ })).toBeInTheDocument();
+    // SITE_CORPUS_MENU_2026_12_12: allowed shows as the Corpus tab and an unmarked menu.
+    expect(await screen.findByRole('link', { name: 'Corpus' })).toHaveAttribute('href', '/corpus');
     expect(sb.calls.filter((c) => c === 'corpus_reader_allowed')).toHaveLength(1);
     expect(screen.queryByRole('link', { name: /Admin/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Corpus/ }));
+    expect(await screen.findByRole('link', { name: /^Learn/ })).toHaveAttribute('href', '/corpus/learn');
+    expect(screen.queryByText('For invited readers')).toBeNull();
   });
 
-  it('... and not allowed: no Corpus anywhere', async () => {
+  it('... and not allowed: the Corpus menu, marked; no Corpus tab', async () => {
     auth.value = PLAIN;
     sb.byFn.corpus_reader_allowed = { data: false, error: null };
     mountHeader();
     await waitFor(() => expect(sb.calls).toContain('corpus_reader_allowed'));
-    expect(screen.queryByRole('button', { name: /Corpus/ })).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: /Corpus/ }));   // SITE_CORPUS_MENU_2026_12_12
+    expect((await screen.findAllByText('For invited readers')).length).toBeGreaterThan(0);
     expect(screen.queryByRole('link', { name: 'Corpus' })).toBeNull();
+    expect(sb.calls.filter((c) => c === 'corpus_reader_allowed')).toHaveLength(1);
   });
 
   it('a database error counts as not allowed', async () => {
@@ -145,7 +160,9 @@ describe('the header', () => {
     sb.byFn.corpus_reader_allowed = { data: null, error: { code: 'PGRST202', message: 'Could not find the function' } };
     mountHeader();
     await waitFor(() => expect(sb.calls).toContain('corpus_reader_allowed'));
-    expect(screen.queryByRole('button', { name: /Corpus/ })).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: /Corpus/ }));   // SITE_CORPUS_MENU_2026_12_12: the menu, marked
+    expect((await screen.findAllByText('For invited readers')).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('link', { name: 'Corpus' })).toBeNull();   // and no Corpus tab
   });
 });
 
