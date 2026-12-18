@@ -2110,3 +2110,69 @@ decided it (invariant 44).
 
 Phase AZ supersedes, for the menu and the sheet section, the sentence "They do not appear signed out, nor while the
 roles are still being read." of Phase AD invariant 45; Phase AD is left as written, and the phone's tab keeps it.
+
+## Phase BA - One search for the whole site: articles, verses, names and terms, folded (SITE_SEARCH_2026_12_18, 2026-12-18)
+
+Asked on 18 Dec (the research guide, Phase 1): "The header search finds articles, verses, names and terms together,
+with or without diacritics, in clean snippets." The 18 Dec test: the header search for "Haihaya" found 0 (the Library's
+word search 5); "Satisar" found 1 article and missed The Naga Compact, which spells it with the long i. The header
+search read articles only, through srangam_search_articles_fulltext, whose search_vector holds the title, dek, theme,
+author, slug and tags but not the body; nothing on the site folded diacritics (unaccent and pg_trgm are not installed);
+the corpus, the names and the cultural terms were not searched from the header at all.
+
+### BA.1 - What changes
+- SQL first: the automaton's docs/cloud/C33_site_search_2026-12-18.sql (blocks 1, 2, 2b, 3). public.srangam_fold(text)
+  (NFD, the combining marks U+0300-U+036F removed, lower case; no extension); three pure helpers (srangam_join,
+  srangam_search_words, srangam_snippet); public.srangam_search_site(q, k) for everyone (published articles: title,
+  dek, theme, tags and the English body; the cultural terms); public.corpus_reader_search_all(q, k) for invited readers
+  (live verses: the working English and the IAST; live names and variants, with mentions and texts); four GIN indexes
+  over folded text (articles, terms, names in Block 2; verses in Block 2b, used only while the index is valid and
+  ready). Words of two letters or more, each a prefix, all required; 22023 for fewer than 2 folded characters or more
+  than 200; at most 50 rows of a kind; totals capped at 1000. Ranking: a name or term whose word is exactly the query
+  comes before the prefix matches; verses of live texts are ranked over up to 20,000 matches by the Library's stored
+  index (where more match, a sample of about 16,000 spread over the corpus by a hash of each verse's key, sized from
+  the index's statistics), the best 200 again on the folded text, at most two of a text in the first results. Before
+  Block 2b the verses are matched through the Library's own index (diacritics as written). Block 2c analyses
+  corpus.passages. EXECUTE on srangam_fold and srangam_join for PUBLIC. C34's rollback comes before C33's.
+- src/lib/siteSearch.ts (new): fold(), searchWords(), highlightParts() (text parts, no HTML), the two calls, the links
+  (verses /corpus/<doc>?at=<page>.<idx> as atHref makes them; names /corpus/names/<canonical>; terms
+  /sources/sanskrit-terminology?q=<term>), mergeArticles() and useSiteSearch() (debounced 250 ms; the corpus call only
+  when useCorpusAccess().canRead).
+- src/components/navigation/SearchResults.tsx: the header's dropdown in groups, Articles, Verses, Names, Terms (three
+  of each) and "See all results"; the articles are the article search's as before, then the folded ones it missed;
+  signed out or not a reader, "Verses and names: for invited readers" (with Sign in when signed out) and no corpus
+  request. HeaderNav.tsx is unchanged.
+- src/pages/Search.tsx: tabs All | Articles | Verses | Names | Terms with counts, the tab in the address (?tab=); the
+  article results, the advanced options, the theme filter and the export work as before; the folded articles are added
+  after them (with "All Fields" and without Boolean search only), never twice.
+- src/pages/sources/SanskritTerminology.tsx: reads ?q= into its existing filter, and reads a term's English as text
+  only where it is text (an object, as enrich-cultural-term writes it, or JSON stored as text no longer breaks the
+  page). public/config/nav.config.json: the placeholder "Search articles, verses, names, terms".
+- A query in Devanagari says so: "The search reads Roman letters (IAST or plain), not Devanagari yet".
+- src/__tests__/site-search.test.tsx (new, 18 tests). The automaton's tests/test_c33_site_search_pg_2026_12_18.py
+  applies C33 on PostgreSQL 16 and checks the same fold.
+
+### BA.2 - Not done, named
+- Ask on the site (Phase 1b); Hindi and Devanagari search (a Devanagari query gets the note above); the scholarly English (en-x-scholar) and the genealogy
+  persons are not in this search; the load time of /sources/sanskrit-terminology (Phase 5).
+- Article bodies other than English are not searched; an article's body counts for matching, not for its rank (the
+  title, dek, theme and tags rank it).
+- Where more than 20,000 verses match, the best are chosen within a sample of about 16,000; counts read "1,000+".
+- Raw HTML or markdown words in an article's body ("class", "span") match like any other word.
+- src/integrations/supabase/types.ts is not regenerated here: the calls go through the untyped rpc, as corpusMirror.ts.
+
+### Invariants added (Phase BA)
+77. The site's search folds diacritics one way on both sides: public.srangam_fold() in the database and fold() in
+    src/lib/siteSearch.ts give the same result, and site-search.test.tsx and the automaton's
+    test_c33_site_search_pg_2026_12_18.py check the same words. Changing one means changing both and rebuilding the
+    four C33 indexes.
+78. The corpus side of the site's search (corpus_reader_search_all) is asked only when useCorpusAccess() says the
+    account may read the corpus; signed out it is never asked; the database refuses anyone else (corpus._reader_gate(),
+    EXECUTE for authenticated only). The search never decides who reads (invariant 44).
+79. Search snippets are plain text from the database and are marked on the client as text parts; no search result is
+    rendered as HTML.
+80. srangam_search_site returns published articles only (status = 'published', SECURITY DEFINER with search_path '')
+    and is kept public on purpose, like srangam_search_articles_fulltext; S3's check L4 now lists it as well.
+81. public.srangam_fold and public.srangam_join keep EXECUTE for PUBLIC (C33 grants it): the C33 indexes evaluate
+    them on every write to public.srangam_articles, public.srangam_cultural_terms, corpus.passages and
+    corpus.entities, and a revoke makes those writes fail with "permission denied for function srangam_fold".

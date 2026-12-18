@@ -47,7 +47,7 @@
     {"label": "About", "href": "/about", "desc": "Project overview"}
   ],
   "utilities": {
-    "searchPlaceholder": "Search articles, pins, sources…",
+    "searchPlaceholder": "Search articles, verses, names, terms",
     "languages": ["English","हिन्दी","தமிழ்","తెలుగু","ಕನ್ನಡ","বাংলা","অসমীয়া","Pnar"],
     "i18nOptions": {"showIAST": true}
   }

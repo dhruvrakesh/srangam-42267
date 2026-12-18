@@ -1,4 +1,5 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Search, BookOpen, Globe, Tag } from 'lucide-react';
@@ -10,8 +11,24 @@ import { Breadcrumb } from '@/components/ui/breadcrumb';
 import { Helmet } from 'react-helmet-async';
 import { useTranslation } from 'react-i18next';
 
+// SITE_SEARCH_2026_12_18: a term's English is a string in some rows and an object ({translation, transliteration,
+// etymology, culturalContext}, as enrich-cultural-term writes it) in others; read a text only where there is one.
+const text = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
+// A JSON column may also arrive as text; text that is not JSON reads as nothing instead of breaking the page.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const json = (v: unknown): any => {
+  if (typeof v !== 'string') return v;
+  try { return JSON.parse(v); } catch { return undefined; }
+};
+
 export default function SanskritTerminology() {
-  const [searchQuery, setSearchQuery] = useState('');
+  // SITE_SEARCH_2026_12_18: the site's search links a term here as ?q=<term>; the page opens filtered to it.
+  const [searchParams] = useSearchParams();
+  const qParam = searchParams.get('q');
+  const [searchQuery, setSearchQuery] = useState(qParam ?? '');
+  useEffect(() => {
+    if (qParam !== null) setSearchQuery(qParam);
+  }, [qParam]);
   const [scriptView, setScriptView] = useState<'iast' | 'devanagari' | 'simple'>('iast');
   const { i18n } = useTranslation();
   const currentLanguage = i18n.language || 'en';
@@ -48,20 +65,18 @@ export default function SanskritTerminology() {
     
     const query = searchQuery.toLowerCase();
     return allTerms.filter(term => {
-      const translations = typeof term.translations === 'string' 
-        ? JSON.parse(term.translations) 
-        : term.translations;
+      const translations = json(term.translations);
       
       const searchableText = [
         term.display_term?.toLowerCase(),
         term.term?.toLowerCase(),
         term.transliteration?.toLowerCase(),
-        translations?.en?.toLowerCase(),
-        translations?.en?.translation?.toLowerCase(),
-        translations?.en?.etymology?.toLowerCase(),
+        text(translations?.en)?.toLowerCase(),
+        text(translations?.en?.translation)?.toLowerCase(),
+        text(translations?.en?.etymology)?.toLowerCase(),
         term.module?.toLowerCase(),
-        ...(term.synonyms || []).map(s => s.toLowerCase()),
-        ...(term.related_terms || []).map(r => r.toLowerCase())
+        ...(term.synonyms || []).map(s => text(s)?.toLowerCase()),
+        ...(term.related_terms || []).map(r => text(r)?.toLowerCase())
       ].filter(Boolean).join(' ');
       
       return searchableText.includes(query);
@@ -81,9 +96,7 @@ export default function SanskritTerminology() {
 
   const getTermContext = (term: any) => {
     const lang = currentLanguage === 'en' ? 'en' : currentLanguage;
-    const translations = typeof term.translations === 'string' 
-      ? JSON.parse(term.translations) 
-      : term.translations;
+    const translations = json(term.translations);
     
     return translations?.[lang] || translations?.en || {};
   };
@@ -182,12 +195,8 @@ export default function SanskritTerminology() {
           ) : (
             filteredTerms.map((term) => {
               const context = getTermContext(term);
-              const etymology = typeof term.etymology === 'string' 
-                ? JSON.parse(term.etymology) 
-                : term.etymology;
-              const termContext = typeof term.context === 'string' 
-                ? JSON.parse(term.context) 
-                : term.context;
+              const etymology = json(term.etymology);
+              const termContext = json(term.context);
 
               return (
                 <Card 
@@ -213,11 +222,11 @@ export default function SanskritTerminology() {
                     <div>
                       <h4 className="font-semibold text-sm text-foreground mb-1">Translation</h4>
                       <p className="text-muted-foreground">
-                        {context.translation || context || 'Translation unavailable'}
+                        {text(context?.translation) || text(context) || 'Translation unavailable'}
                       </p>
                     </div>
 
-                    {etymology?.[currentLanguage] && (
+                    {text(etymology?.[currentLanguage]) && (
                       <div>
                         <h4 className="font-semibold text-sm text-foreground mb-1 flex items-center gap-2">
                           <BookOpen className="h-4 w-4" />
@@ -227,7 +236,7 @@ export default function SanskritTerminology() {
                       </div>
                     )}
 
-                    {termContext?.[currentLanguage] && (
+                    {text(termContext?.[currentLanguage]) && (
                       <div>
                         <h4 className="font-semibold text-sm text-foreground mb-1 flex items-center gap-2">
                           <Globe className="h-4 w-4" />
